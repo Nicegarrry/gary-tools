@@ -96,7 +96,7 @@ struct DashboardView: View {
                 .lineLimit(2)
             Spacer(minLength: 10)
             HStack(spacing: 8) {
-                if !lg.herdrInstalled && !lg.enabled {
+                if !lg.agentWatcherAvailable && !lg.enabled {
                     Button(lg.keepAwake ? "Stop Keep Awake" : "Keep Awake 1h") {
                         if lg.keepAwake { lg.stopKeepAwake() }
                         else { lg.startKeepAwake(until: Date().addingTimeInterval(3600)) }

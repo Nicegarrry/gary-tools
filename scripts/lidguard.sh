@@ -128,7 +128,7 @@ set_setting() {
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
-agent_counts() {
+herdr_counts() {
   if [ -z "$HERDR" ] || [ ! -x "$HERDR" ]; then
     echo "0 0"
     return
@@ -139,6 +139,53 @@ agent_counts() {
     "\(map(select(. == "working")) | length) \(map(select(. == "blocked")) | length)"' 2>/dev/null)
   echo "${out:-0 0}"
 }
+
+# Local T3 server only. A provider session can remain open between turns.
+# Ignore stale runs from a previous server and never read prompts or replies.
+t3_counts() {
+  local dir="${T3CODE_HOME:-$HOME/.t3}/userdata" pid started counts
+  [ -r "$dir/statev2.sqlite" ] && [ -r "$dir/server-runtime.json" ] || return 1
+  read -r pid started <<< "$("$JQ" -r '[.pid, .startedAt] | @tsv' "$dir/server-runtime.json" 2>/dev/null)"
+  [[ "$pid" =~ ^[1-9][0-9]*$ && "$started" =~ ^[0-9T:.+-]+Z$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  counts=$(/usr/bin/sqlite3 -init /dev/null -readonly -cmd '.timeout 150' -separator ' ' "$dir/statev2.sqlite" "
+    WITH active AS (
+      SELECT DISTINCT r.thread_id, EXISTS (
+        SELECT 1 FROM orchestration_v2_projection_runtime_requests q
+        WHERE q.thread_id = r.thread_id AND q.resolved_at IS NULL
+          AND q.status = 'pending' AND q.created_at >= r.requested_at
+      ) AS waiting
+      FROM orchestration_v2_projection_runs r
+      JOIN orchestration_v2_projection_threads t USING (thread_id)
+      WHERE r.status = 'running' AND r.completed_at IS NULL
+        AND julianday(r.requested_at) >= julianday('$started')
+        AND t.deleted_at IS NULL AND t.archived_at IS NULL
+    )
+    SELECT count(*) FILTER (WHERE NOT waiting), count(*) FILTER (WHERE waiting) FROM active;
+  " 2>/dev/null) || return 1
+  [[ "$counts" =~ ^[0-9]+[[:space:]][0-9]+$ ]] || return 1
+  echo "$counts"
+}
+
+agent_counts() {
+  local hw hb tw tb counts
+  resolve_herdr || true
+  read -r hw hb <<< "$(herdr_counts)"
+  counts=$(t3_counts) || counts=""
+  read -r tw tb <<< "$counts"
+  watcher_available=no
+  if [ -n "$HERDR" ] || [ -n "$counts" ]; then watcher_available=yes; fi
+  working=$((hw + tw))
+  waiting=$((hb + tb))
+  t3_working=${tw:-0}
+}
+
+# Diagnostic mode does not start the daemon or change power settings.
+if [ "${1:-}" = --agent-counts ]; then
+  agent_counts
+  echo "$working $waiting $t3_working"
+  exit 0
+fi
 
 lid_closed() { ioreg -r -k AppleClamshellState -d 4 | grep -q '"AppleClamshellState" = Yes'; }
 on_power() { pmset -g batt | grep -q "AC Power"; }
@@ -256,7 +303,6 @@ battery_closed_since=""
 hot_since=""
 was_enabled=""
 was_caffeine=""
-logged_no_herdr=no
 caff_pid=""
 git_sync_pid=""
 last_git_sync=""
@@ -267,7 +313,6 @@ fi
 applied_start_at_login=""
 last_lid=$(lid_closed && echo closed || echo open)
 
-resolve_herdr || true
 load_settings
 log "started (data: $DATA_DIR)"
 
@@ -358,26 +403,14 @@ while true; do
       force_sleep "Sleep Guard switched off with the lid closed"
     fi
     allow_sleep
-    was_enabled=no; holding_closed_lid=no; logged_no_herdr=no
+    was_enabled=no; holding_closed_lid=no
     write_status off "Off — Mac sleeps normally"
     sleep "$CHECK_EVERY_SECONDS"; continue
   fi
   [ "$was_enabled" = "no" ] && log "switched ON"
   was_enabled=yes
 
-  if ! resolve_herdr; then
-    if [ "$logged_no_herdr" != yes ]; then
-      log "herdr not installed — agent watcher idle (Keep Awake still works)"
-      logged_no_herdr=yes
-    fi
-    allow_sleep
-    holding_closed_lid=no
-    write_status idle "Herdr not installed — use Keep Awake"
-    sleep "$CHECK_EVERY_SECONDS"; continue
-  fi
-  logged_no_herdr=no
-
-  read -r working waiting <<< "$(agent_counts)"
+  agent_counts
   waiting_ok=no
   if [ "$working" -eq 0 ] && [ "$waiting" -gt 0 ]; then
     [ -z "$waiting_since" ] && { waiting_since=$now; log "agent waiting for input — holding ${WAIT_FOR_INPUT_MINUTES}m"; }
@@ -420,8 +453,14 @@ while true; do
   fi
 
   agents="$working agent"; [ "$working" -ne 1 ] && agents="${agents}s"
+  if [ "$t3_working" -gt 0 ]; then
+    if [ "$t3_working" = "$working" ]; then agents="$agents in T3 Code"
+    else agents="$agents ($t3_working in T3 Code)"; fi
+  fi
   if sleep_block_is_on; then
-    if [ "$working" -gt 0 ]; then
+    if [ "$active" = no ]; then
+      write_status awake "Agents idle — waiting for sleep delay"
+    elif [ "$working" -gt 0 ]; then
       write_status awake "Keeping Mac awake — $agents working"
     else
       left=$((WAIT_FOR_INPUT_MINUTES * 60 - (now - ${waiting_since:-$now})))
@@ -433,6 +472,8 @@ while true; do
     write_status idle "$agents working — about to keep awake"
   elif [ "$waiting" -gt 0 ]; then
     write_status idle "On — agent waiting for your input"
+  elif [ "$watcher_available" = no ]; then
+    write_status idle "On — no local T3 Code or Herdr connection"
   else
     write_status idle "On — no agents working"
   fi

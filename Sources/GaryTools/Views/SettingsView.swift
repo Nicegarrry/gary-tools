@@ -301,7 +301,7 @@ struct SettingsView: View {
     private var sleepGuardPane: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeading(title: "Daemon Timing", detail: "Changes save automatically and apply within seconds.")
-            StepRow(title: coordinator.lidGuard.herdrInstalled ? "Check agents & lid every" : "Check status & lid every",
+            StepRow(title: coordinator.lidGuard.agentWatcherAvailable ? "Check agents & lid every" : "Check status & lid every",
                     value: "\(coordinator.lidGuard.checkEvery) s",
                     number: Binding(get: { coordinator.lidGuard.checkEvery }, set: { coordinator.lidGuard.checkEvery = $0 }),
                     range: 1...60, step: 1)

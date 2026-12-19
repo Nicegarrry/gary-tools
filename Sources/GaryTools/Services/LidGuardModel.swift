@@ -122,7 +122,7 @@ final class LidGuardModel: ObservableObject {
     @Published var pullingNow = false
     @Published private(set) var sessionHooks: [HookStatus] = []
     @Published private(set) var repoCount: Int = 0
-    @Published private(set) var herdrInstalled: Bool = false
+    @Published private(set) var agentWatcherAvailable: Bool = false
 
     private var loading = false
     private var syncingDirs = false
@@ -259,7 +259,9 @@ final class LidGuardModel: ObservableObject {
         sudoersInstalled = FileManager.default.fileExists(atPath: "/etc/sudoers.d/lidguard")
             || FileManager.default.fileExists(atPath: "/etc/sudoers.d/gary-tools")
         let home = FileManager.default.homeDirectoryForCurrentUser
-        herdrInstalled = [
+        let t3Home = ProcessInfo.processInfo.environment["T3CODE_HOME"] ?? home.appendingPathComponent(".t3").path
+        let t3Database = URL(fileURLWithPath: t3Home).appendingPathComponent("userdata/statev2.sqlite")
+        agentWatcherAvailable = FileManager.default.isReadableFile(atPath: t3Database.path) || [
             home.appendingPathComponent(".local/bin/herdr").path,
             "/opt/homebrew/bin/herdr",
             "/usr/local/bin/herdr",

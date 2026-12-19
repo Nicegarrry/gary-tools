@@ -4,7 +4,7 @@ struct SleepGuardView: View {
     @ObservedObject var lidGuard: LidGuardModel
 
     private var showAgentWatcherFirst: Bool {
-        lidGuard.herdrInstalled || lidGuard.enabled
+        lidGuard.agentWatcherAvailable || lidGuard.enabled
     }
 
     var body: some View {
@@ -77,12 +77,12 @@ struct SleepGuardView: View {
     private var agentWatcherSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeading(
-                title: "Agent Watcher (Herdr)",
-                detail: "Keep the Mac awake even with the lid closed while coding agents are working."
+                title: "Agent Watcher",
+                detail: "Watches agents running on this Mac in T3 Code or Herdr."
             )
             ToggleRow(
                 title: "Keep Mac awake while agents are working",
-                detail: "Screen locks when the lid closes; Mac sleeps automatically once agents finish.",
+                detail: "Works with the lid closed. Normal sleep resumes after the last agent finishes and the sleep delay expires.",
                 isOn: $lidGuard.enabled
             )
             StepRow(
@@ -127,14 +127,14 @@ struct SleepGuardView: View {
     private var optionalAgentWatcherNote: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionHeading(
-                title: "Agent Watcher (Herdr)",
-                detail: "Optional: install Herdr to automatically hold the Mac awake while coding agents work, then let it sleep once they finish."
+                title: "Agent Watcher",
+                detail: "Install T3 Code or Herdr to keep your Mac awake while local agents work."
             )
             HStack(spacing: 12) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 14))
                     .foregroundStyle(AppTheme.muted)
-                Text("Herdr wasn’t detected on this Mac. Keep Awake above works anytime without it.")
+                Text("Neither app was detected. You can still use Keep Awake.")
                     .font(.system(size: 12))
                     .foregroundStyle(AppTheme.secondary)
                     .fixedSize(horizontal: false, vertical: true)

@@ -65,7 +65,9 @@ curl -fsSL https://raw.githubusercontent.com/Nicegarrry/gary-tools/main/scripts/
 - **Keep Awake** works out of the box with `1h`, `3h`, `Until 7am`, and indefinite presets — no extra tools required.
 - Safety cut-offs protect your Mac on low battery, Low Power Mode, sustained heat with the lid closed, and a configurable lid-closed battery time limit.
 - Automatic screen lock on lid close (skipped when connected to an external monitor).
-- Optional **Agent Watcher**: if [Herdr](https://herdr.dev) is installed, keeps your Mac awake (even with the lid closed) while agents are working.
+- **Agent Watcher** keeps your Mac awake while a local T3 Code run or [Herdr](https://herdr.dev) agent is working. Either works independently. Pending T3 requests use your configured input timeout.
+- Gary Tools checks the local T3 server PID and reads run status from `~/.t3/userdata/statev2.sqlite` (or `$T3CODE_HOME/userdata` in the daemon environment). It ignores idle sessions, archived threads and runs from before server startup. No prompts or replies are queried. If T3 changes its internal schema or the database is unavailable, the watcher falls back to Herdr.
+- Run `bash scripts/lidguard.sh --agent-counts` to print working, waiting and T3 working counts without changing power settings.
 
 ### 4. Repo Sync
 - Periodically runs safe, fast-forward-only pulls (`git pull --ff-only`) across any number of project folders you choose (checking top-level repos and one grouping subfolder deep) while your Mac is awake.

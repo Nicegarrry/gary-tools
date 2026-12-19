@@ -258,11 +258,11 @@ struct SetupWizardView: View {
                     )
                 )
 
-                if coordinator.lidGuard.herdrInstalled {
+                if coordinator.lidGuard.agentWatcherAvailable {
                     Hairline().padding(.vertical, 6)
                     ToggleRow(
-                        title: "Sleep Guard (Herdr agent watcher)",
-                        detail: "Keeps your Mac awake with the lid closed while coding agents work.",
+                        title: "Sleep Guard (agent watcher)",
+                        detail: "Keeps your Mac awake with the lid closed while local T3 Code or Herdr coding agents work.",
                         isOn: Binding(
                             get: { coordinator.lidGuard.enabled },
                             set: { coordinator.lidGuard.enabled = $0 }
@@ -274,7 +274,7 @@ struct SetupWizardView: View {
             .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(AppTheme.hairline, lineWidth: 1))
 
-            if !coordinator.lidGuard.herdrInstalled {
+            if !coordinator.lidGuard.agentWatcherAvailable {
                 HStack(spacing: 10) {
                     Image(systemName: "cup.and.heat.waves")
                         .font(.system(size: 14))

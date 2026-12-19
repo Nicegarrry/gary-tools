@@ -405,7 +405,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(.separator())
 
         // Sleep Guard quick actions
-        if lg.herdrInstalled || lg.enabled {
+        if lg.agentWatcherAvailable || lg.enabled {
             let sleepToggle = menuItem("Sleep Guard (Watch Agents)", #selector(menuToggleSleepGuard), "")
             sleepToggle.state = lg.enabled ? .on : .off
             menu.addItem(sleepToggle)
